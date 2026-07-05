@@ -7,7 +7,7 @@ def gitShaFull = 'git rev-parse         HEAD'.execute().text.trim()
 def gitTag     = 'git describe        --tags'.execute().text.trim()
 
 android {
-    namespace 'com.vypeensoft.ftpserver'
+    namespace 'com.vypeensoft.screencast'
     compileSdk 34
 
     buildFeatures {
@@ -15,8 +15,8 @@ android {
     }
 
     defaultConfig {
-        applicationId "com.vypeensoft.ftpserver"
-        minSdk 26
+        applicationId "com.vypeensoft.screencast"
+        minSdk 24
         targetSdk 34
         versionCode 1
         versionName "1.0"
