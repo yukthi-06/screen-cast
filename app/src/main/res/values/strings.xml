@@ -6,6 +6,8 @@
     
     <!-- MainActivity -->
     <string name="main_title">Screen Cast Status</string>
+    <string name="scan_devices">Scan for devices</string>
+    <string name="no_devices_found">No devices found. Tap scan to search.</string>
     
     <!-- SettingsActivity -->
     <string name="settings_title">Settings</string>
