@@ -1,7 +1,7 @@
 package com.vypeensoft.screencast.managers;
 
 import android.os.Environment;
-import android.util.Log;
+import com.vypeensoft.screencast.utils.Logger;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -43,7 +43,7 @@ public class SettingsManager {
         File settingsFile = new File(SETTINGS_FILE_PATH);
         
         if (!settingsFile.exists()) {
-            Log.d(TAG, "Settings file not found, creating default.");
+            Logger.d(TAG, "Settings file not found, creating default.");
             currentSettings = createDefaultSettings();
             saveSettings(currentSettings);
             return;
@@ -59,7 +59,7 @@ public class SettingsManager {
                 saveSettings(currentSettings);
             }
         } catch (Exception e) {
-            Log.e(TAG, "Error loading settings", e);
+            Logger.e(TAG, "Error loading settings", e);
             currentSettings = createDefaultSettings();
         }
     }
@@ -72,7 +72,7 @@ public class SettingsManager {
             this.currentSettings = settings;
             return true;
         } catch (IOException e) {
-            Log.e(TAG, "Error saving settings", e);
+            Logger.e(TAG, "Error saving settings", e);
             return false;
         }
     }

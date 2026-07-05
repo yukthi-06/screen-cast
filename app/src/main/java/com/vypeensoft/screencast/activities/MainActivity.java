@@ -5,7 +5,7 @@ import android.content.Intent;
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
 import android.os.Bundle;
-import android.util.Log;
+import com.vypeensoft.screencast.utils.Logger;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
@@ -91,18 +91,25 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void startDiscovery() {
-        if (isScanning) return;
+        if (isScanning) {
+            Logger.w(TAG, "Scan already in progress. Ignoring start request.");
+            return;
+        }
         
+        Logger.i(TAG, "Initiating device scan...");
         deviceAdapter.clearDevices();
         updateEmptyState();
         
         try {
+            Logger.d(TAG, "Starting NsdManager discovery for multiple mDNS service types...");
             for (String type : SERVICE_TYPES) {
+                Logger.d(TAG, "Registering discovery listener for mDNS type: " + type);
                 NsdManager.DiscoveryListener listener = createDiscoveryListener();
                 discoveryListeners.add(listener);
                 nsdManager.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, listener);
             }
             
+            Logger.d(TAG, "Starting SSDP UPnP discovery...");
             // Also start UPnP / SSDP scanning for DLNA Smart TVs
             ssdpScanner.start();
             
@@ -110,7 +117,7 @@ public class MainActivity extends AppCompatActivity {
             btnScanDevices.setText("Stop Scanning");
             Toast.makeText(this, "Scanning for devices...", Toast.LENGTH_SHORT).show();
         } catch (Exception e) {
-            Log.e(TAG, "Error starting discovery", e);
+            Logger.e(TAG, "Error starting discovery", e);
             Toast.makeText(this, "Failed to start scanning", Toast.LENGTH_SHORT).show();
             stopDiscovery();
         }
@@ -124,7 +131,7 @@ public class MainActivity extends AppCompatActivity {
                 try {
                     nsdManager.stopServiceDiscovery(listener);
                 } catch (Exception ex) {
-                    Log.e(TAG, "Error stopping a listener", ex);
+                    Logger.e(TAG, "Error stopping a listener", ex);
                 }
             }
             discoveryListeners.clear();
@@ -136,7 +143,7 @@ public class MainActivity extends AppCompatActivity {
             isScanning = false;
             btnScanDevices.setText(R.string.scan_devices);
         } catch (Exception e) {
-            Log.e(TAG, "Error stopping discovery", e);
+            Logger.e(TAG, "Error stopping discovery", e);
         }
     }
 
@@ -144,22 +151,23 @@ public class MainActivity extends AppCompatActivity {
         return new NsdManager.DiscoveryListener() {
             @Override
             public void onDiscoveryStarted(String regType) {
-                Log.d(TAG, "Service discovery started");
+                Logger.d(TAG, "Service discovery started");
             }
 
             @Override
             public void onServiceFound(NsdServiceInfo service) {
-                Log.d(TAG, "Service discovery success " + service);
+                Logger.d(TAG, "mDNS Service discovery success! Found service: " + service.getServiceName() + " of type: " + service.getServiceType());
                 
+                Logger.d(TAG, "Attempting to resolve mDNS service: " + service.getServiceName());
                 nsdManager.resolveService(service, new NsdManager.ResolveListener() {
                     @Override
                     public void onResolveFailed(NsdServiceInfo serviceInfo, int errorCode) {
-                        Log.e(TAG, "Resolve failed " + errorCode);
+                        Logger.e(TAG, "mDNS Resolve failed for service: " + serviceInfo.getServiceName() + " with Error Code: " + errorCode);
                     }
 
                     @Override
                     public void onServiceResolved(NsdServiceInfo serviceInfo) {
-                        Log.d(TAG, "Resolve Succeeded. " + serviceInfo);
+                        Logger.i(TAG, "mDNS Resolve Succeeded! Device IP: " + serviceInfo.getHost().getHostAddress() + ", Port: " + serviceInfo.getPort() + ", Name: " + serviceInfo.getServiceName());
                         runOnUiThread(() -> {
                             deviceAdapter.addDevice(serviceInfo);
                             updateEmptyState();
@@ -170,25 +178,25 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public void onServiceLost(NsdServiceInfo service) {
-                Log.e(TAG, "service lost " + service);
+                Logger.e(TAG, "service lost " + service);
                 // Implementation for removing service if needed
             }
 
             @Override
             public void onDiscoveryStopped(String serviceType) {
-                Log.i(TAG, "Discovery stopped: " + serviceType);
+                Logger.i(TAG, "Discovery stopped: " + serviceType);
                 // The UI is updated in stopDiscovery() instead of here to prevent multiple callbacks from toggling the button state
             }
 
             @Override
             public void onStartDiscoveryFailed(String serviceType, int errorCode) {
-                Log.e(TAG, "Discovery failed: Error code:" + errorCode);
+                Logger.e(TAG, "Discovery failed: Error code:" + errorCode);
                 nsdManager.stopServiceDiscovery(this);
             }
 
             @Override
             public void onStopDiscoveryFailed(String serviceType, int errorCode) {
-                Log.e(TAG, "Discovery failed: Error code:" + errorCode);
+                Logger.e(TAG, "Discovery failed: Error code:" + errorCode);
                 nsdManager.stopServiceDiscovery(this);
             }
         };

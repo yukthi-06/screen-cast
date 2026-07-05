@@ -1,7 +1,7 @@
 package com.vypeensoft.screencast.utils;
 
 import android.net.nsd.NsdServiceInfo;
-import android.util.Log;
+import com.vypeensoft.screencast.utils.Logger;
 
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
@@ -38,9 +38,13 @@ public class SSDPScanner {
     }
 
     public void start() {
-        if (isScanning) return;
+        if (isScanning) {
+            Logger.d(TAG, "SSDP scan already in progress. Ignoring start().");
+            return;
+        }
         isScanning = true;
         discoveredIps.clear();
+        Logger.d(TAG, "Starting SSDP scan for UPnP/DLNA devices...");
 
         searchThread = new Thread(() -> {
             DatagramSocket socket = null;
@@ -54,7 +58,7 @@ public class SSDPScanner {
                 
                 // Send discovery packet
                 socket.send(sendPacket);
-                Log.d(TAG, "SSDP Discovery packet sent");
+                Logger.d(TAG, "SSDP Discovery packet sent");
 
                 // Receive responses
                 while (isScanning) {
@@ -64,8 +68,12 @@ public class SSDPScanner {
 
                     String response = new String(receivePacket.getData(), 0, receivePacket.getLength());
                     InetAddress senderIp = receivePacket.getAddress();
+                    
+                    Logger.d(TAG, "SSDP response received from IP: " + senderIp.getHostAddress());
+                    Logger.d(TAG, "Raw Response Data:\n" + response);
 
                     if (!discoveredIps.contains(senderIp.getHostAddress())) {
+                        Logger.i(TAG, "New device IP discovered via SSDP: " + senderIp.getHostAddress());
                         discoveredIps.add(senderIp.getHostAddress());
                         
                         // Parse simple device name from LOCATION XML or SERVER header
@@ -81,6 +89,8 @@ public class SSDPScanner {
                         fakeInfo.setHost(senderIp);
                         fakeInfo.setPort(1900); // Standard SSDP port, though actual service port may vary
 
+                        Logger.i(TAG, "SSDP successfully parsed device name: " + deviceName + " for IP: " + senderIp.getHostAddress());
+
                         if (listener != null) {
                             listener.onDeviceFound(fakeInfo);
                         }
@@ -88,9 +98,9 @@ public class SSDPScanner {
                 }
             } catch (java.net.SocketTimeoutException e) {
                 // This is normal after 5 seconds of not receiving new devices
-                Log.d(TAG, "SSDP Receive timed out. End of scan window.");
+                Logger.d(TAG, "SSDP Receive timed out. End of scan window.");
             } catch (Exception e) {
-                Log.e(TAG, "Error in SSDP search", e);
+                Logger.e(TAG, "Error in SSDP search", e);
             } finally {
                 if (socket != null && !socket.isClosed()) {
                     socket.close();
@@ -124,16 +134,24 @@ public class SSDPScanner {
         }
 
         if (locationUrl != null && !locationUrl.isEmpty()) {
+            Logger.d(TAG, "Found LOCATION header: " + locationUrl + ". Fetching XML...");
             String friendlyName = fetchFriendlyName(locationUrl);
             if (friendlyName != null && !friendlyName.isEmpty()) {
+                Logger.d(TAG, "Successfully extracted friendlyName from XML: " + friendlyName);
                 return friendlyName;
+            } else {
+                Logger.w(TAG, "Could not extract friendlyName from XML. Falling back to SERVER header.");
             }
+        } else {
+            Logger.d(TAG, "No LOCATION header found in SSDP response.");
         }
 
         if (serverName != null && !serverName.isEmpty()) {
+            Logger.d(TAG, "Using SERVER header for device name: " + serverName);
             return serverName;
         }
 
+        Logger.w(TAG, "Could not find LOCATION or SERVER header. Returning null for device name.");
         return null;
     }
 
@@ -158,7 +176,7 @@ public class SSDPScanner {
                 return matcher.group(1).trim();
             }
         } catch (Exception e) {
-            Log.w(TAG, "Failed to fetch friendly name from " + locationUrl, e);
+            Logger.w(TAG, "Failed to fetch friendly name from " + locationUrl, e);
         } finally {
             if (urlConnection != null) {
                 urlConnection.disconnect();
